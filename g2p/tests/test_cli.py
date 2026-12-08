@@ -554,9 +554,9 @@ class TestCli:
         # including descendants
         assert "eng-arpabet" in results.output
         fra_output = dedent("""\
-            1: fra → fra-ipa  (French to IPA) [mapping]
-            2: fra-ipa → eng-ipa  (French IPA to English IPA) [mapping]
-            3: eng-ipa → eng-arpabet  (English IPA to Arpabet) [mapping]
+            1: fra → fra-ipa  (French to IPA)
+            2: fra-ipa → eng-ipa  (French IPA to English IPA)
+            3: eng-ipa → eng-arpabet  (English IPA to Arpabet)
             """)
         assert fra_output in results.output
 
@@ -569,6 +569,7 @@ class TestCli:
         # (e.g. the lexicon and neural variants of eng → eng-ipa), both must
         # appear in the output with their type annotation so they are
         # distinguishable rather than collapsed to a duplicate-looking line.
+        # Regular mappings (the default type) get no annotation.
         results = self.runner.invoke(show_mappings, ["eng"])
         assert results.exit_code == 0
         eng_eng_ipa_lines = [
