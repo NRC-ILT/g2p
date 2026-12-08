@@ -862,6 +862,7 @@ def show_mappings(lang, lang2, verbose, csv):
     # Defer expensive imports
     from g2p.mappings import MAPPINGS_AVAILABLE
     from g2p.mappings.langs import LANGS_NETWORK
+    from g2p.mappings.utils import MAPPING_TYPE
     from g2p.transducer import CompositeTransducer, Transducer
 
     if lang is not None and lang2 is not None:
@@ -923,8 +924,10 @@ def show_mappings(lang, lang2, verbose, csv):
             print()
     else:
         for i, m in enumerate(mappings):
-            mapping_type = m.type.value if m.type is not None else "mapping"
-            print(
-                f"{i+1}: {m.in_lang} → {m.out_lang}  "
-                f"({m.display_name}) [{mapping_type}]"
+            # Only flag non-default mapping types (e.g. lexicon, neural)
+            type_suffix = (
+                f" [{m.type.value}]"
+                if m.type not in (None, MAPPING_TYPE.mapping)
+                else ""
             )
+            print(f"{i+1}: {m.in_lang} → {m.out_lang}  ({m.display_name}){type_suffix}")
