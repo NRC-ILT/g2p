@@ -268,6 +268,14 @@ class TestMapping:
         assert transducer_none("a\u0301").output_string == "a"
         assert transducer_none("\u00e1").output_string == "\u00e1"
 
+    def test_norm_form_compatibility(self):
+        # U+FB01 LATIN SMALL LIGATURE FI only decomposes under NFKC/NFKD
+        for norm_form in "NFKC", "NFKD":
+            mapping = Mapping(rules=[{"in": "fi", "out": "x"}], norm_form=norm_form)
+            assert Transducer(mapping)("\ufb01").output_string == "x"
+        mapping_nfc = Mapping(rules=[{"in": "fi", "out": "x"}], norm_form="NFC")
+        assert Transducer(mapping_nfc)("\ufb01").output_string == "\ufb01"
+
     def test_reverse(self):
         mapping = Mapping(rules=[{"in": "a", "out": "b"}])
         mapping_reversed = Mapping(rules=[{"in": "a", "out": "b"}], reverse=True)

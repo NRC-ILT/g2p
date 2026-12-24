@@ -28,7 +28,7 @@ There are nine settings:
 - **Rule Ordering Approach**
     - "As written" - rules are evaluated in the order they are written
     - "Longest first" - rules are first sorted according to length
-- **Normalization** - choose a Unicode normalization from "none", "NFC", "NFD", "NKFC", or "NKFD"
+- **Normalization** - choose a Unicode normalization from "none", "NFC", "NFD", "NFKC", or "NFKD"
 - **Output delimiter** - specify a delimiter to be inserted after a rule is applied
 
 ## Custom rules
