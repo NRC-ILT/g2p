@@ -914,8 +914,8 @@ class NEURAL_MODEL_HANDLER(str, Enum):
 class NORM_FORM_ENUM(str, Enum):
     NFC = "NFC"
     NFD = "NFD"
-    NKFC = "NKFC"
-    NKFD = "NKFD"
+    NFKC = "NFKC"
+    NFKD = "NFKD"
     none = "none"
 
 

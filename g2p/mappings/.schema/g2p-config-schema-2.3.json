@@ -297,8 +297,8 @@
       "enum": [
         "NFC",
         "NFD",
-        "NKFC",
-        "NKFD",
+        "NFKC",
+        "NFKD",
         "none"
       ],
       "title": "NORM_FORM_ENUM",
