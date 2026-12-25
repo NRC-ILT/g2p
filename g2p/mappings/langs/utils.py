@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
+from g2p.exceptions import MalformedMapping
 from g2p.log import LOGGER
 from g2p.mappings import MAPPINGS_AVAILABLE, Mapping, MappingConfig
 from g2p.mappings.langs import LANGS_DIR, LANGS_NETWORK, LANGS_NWORK_PATH, LANGS_PKL
@@ -132,6 +133,24 @@ def is_arpabet(string):
     return True
 
 
+def check_trailing_spaces(path: Path):
+    """Raise MalformedMapping if a line of a CSV/TSV/PSV mapping ends with a space.
+
+    The space would be part of the last field of the rule, and it is invisible.
+    """
+    if path.suffix not in (".csv", ".tsv", ".psv"):
+        return
+    with open(path, encoding="utf8") as f:
+        for number, line in enumerate(f, start=1):
+            if line.rstrip("\n").endswith(" "):
+                raise MalformedMapping(
+                    f"Trailing space found on line {number} of file {path}: this space "
+                    "will change the semantics of your rule; please delete it or, if "
+                    "you really meant to have it, add a comma at the end of the line "
+                    "to create a comment field."
+                )
+
+
 def cache_langs(
     dir_path: str = LANGS_DIR,
     langs_path: str = LANGS_PKL,
@@ -161,6 +180,9 @@ def cache_langs(
     for path in paths:
         code = path.parent.stem
         mapping_config = MappingConfig.load_mapping_config_from_path(path)
+        for mapping in mapping_config.mappings:
+            if mapping.rules_path is not None:
+                check_trailing_spaces(Path(mapping.rules_path))
         # TODO: should put in some measure to prioritize non-generated
         # mappings and warn when they override
         mappings_legal_pairs.extend(

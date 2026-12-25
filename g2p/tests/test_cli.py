@@ -145,6 +145,30 @@ class TestCli:
             result = self.runner.invoke(update, ["-i", bad_langs_dir, "-o", tmpdir])
             assert result.exit_code == 0
 
+    def test_update_trailing_space(self):
+        """A trailing space in a CSV rule changes its meaning, so update rejects it"""
+        config = (
+            "mappings:\n"
+            "  - in_lang: tst\n"
+            "    out_lang: tst-ipa\n"
+            "    rules_path: tst.csv\n"
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            lang_dir = Path(tmpdir) / "tst"
+            lang_dir.mkdir()
+            (lang_dir / "config-g2p.yaml").write_text(config, encoding="utf8")
+            rules = lang_dir / "tst.csv"
+
+            rules.write_text("a,b\ne,f,,g \n", encoding="utf8")
+            result = self.runner.invoke(update, ["-i", tmpdir, "-o", tmpdir])
+            assert result.exit_code != 0
+            assert "Trailing space found on line 2" in str(result.exception)
+
+            # A trailing comma makes the space an explicit part of context_after
+            rules.write_text("a,b\ne,f,,g ,\n", encoding="utf8")
+            result = self.runner.invoke(update, ["-i", tmpdir, "-o", tmpdir])
+            assert result.exit_code == 0, result.output
+
     def test_update_schema_with_pydantic_lt29(self):
         """Make sure schema update works (requires Pydantic<2.9)"""
 
