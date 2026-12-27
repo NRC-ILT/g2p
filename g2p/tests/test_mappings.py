@@ -252,6 +252,45 @@ class TestMapping:
         assert transducer_escaped_input_output("&").output_string == "&"
         assert transducer_fpcc("^o").output_string == "A."
 
+    def test_escape_special_plain_mapping_and_roundtrip(self, tmp_path):
+        """plain_mapping() and file serialization must not double-escape rules."""
+        mapping = Mapping(
+            in_lang="esc-in",
+            out_lang="esc-out",
+            rules=[
+                {"in": "&", "out": "êkwa"},
+                {"in": r"\d", "out": "b", "context_before": ".", "context_after": "?"},
+            ],
+            escape_special=True,
+        )
+        plain = mapping.plain_mapping()
+        assert plain[0]["in"] == "&"
+        assert plain[1]["in"] == r"\d"
+        assert plain[1]["context_before"] == "."
+        assert plain[1]["context_after"] == "?"
+        # Calling plain_mapping() must not mutate mapping.rules
+        assert mapping.rules[0].rule_input == r"\&"
+        assert Transducer(mapping)("&").output_string == "e\u0302kwa"
+
+        # Rebuilding a Mapping from plain_mapping() with escape_special=True (as studio does)
+        rebuilt = Mapping(rules=plain, escape_special=True)
+        rebuilt_transducer = Transducer(rebuilt)
+        assert rebuilt_transducer("&").output_string == "e\u0302kwa"
+        assert rebuilt_transducer(r".\d?").output_string == ".b?"
+        assert rebuilt_transducer(r"x\d?").output_string == r"x\d?"
+        assert rebuilt_transducer(r"\&").output_string == "\\e\u0302kwa"
+
+        # JSON and CSV serialization round-trip via mapping_to_file / mapping_to_stream
+        mapping.config_to_file(str(tmp_path))
+        mapping.mapping_to_file(str(tmp_path), file_type="json")
+        reloaded = Mapping.load_mapping_from_path(tmp_path / "config-g2p.yaml")
+        assert Transducer(reloaded)("&").output_string == "e\u0302kwa"
+        assert Transducer(reloaded)(r".\d?").output_string == ".b?"
+
+        csv_stream = io.StringIO()
+        mapping.mapping_to_stream(csv_stream, file_type="csv")
+        assert csv_stream.getvalue().splitlines()[0].startswith("&,")
+
     def test_norm_form(self):
         mapping_nfc = Mapping(rules=[{"in": "a\u0301", "out": "a"}])  # Defaults to NFC
         mapping_nfd = Mapping(rules=[{"in": "a\u0301", "out": "a"}], norm_form="NFD")
