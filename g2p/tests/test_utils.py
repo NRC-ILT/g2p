@@ -146,6 +146,30 @@ class TestUtils:
             == "\\?"
         )
 
+    def test_unescape_special(self):
+        original = Rule(
+            rule_input=r"&?|\d",
+            rule_output=r"\keep&",
+            context_before="(",
+            context_after=".)",
+        )
+        escaped = utils.escape_special_characters(original.model_copy())
+        assert escaped.rule_input != original.rule_input
+        unescaped = utils.unescape_special_characters(escaped)
+        assert unescaped.rule_input == original.rule_input
+        assert unescaped.rule_output == original.rule_output
+        assert unescaped.context_before == original.context_before
+        assert unescaped.context_after == original.context_after
+        # Must not mutate the escaped Rule passed in
+        assert (
+            escaped.rule_input
+            == utils.escape_special_characters(original.model_copy()).rule_input
+        )
+        # Also accepts a dict
+        from_dict = utils.unescape_special_characters({"in": r"\&", "out": "êkwa"})
+        assert from_dict.rule_input == "&"
+        assert from_dict.rule_output == "êkwa"
+
     def test_load_abbs(self):
         with raises(g2p.exceptions.IncorrectFileType):
             utils.load_abbreviations_from_file(

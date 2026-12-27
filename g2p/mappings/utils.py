@@ -592,6 +592,19 @@ def escape_special_characters(to_escape: Union[Rule, Dict[str, str]]) -> Rule:
     return to_escape
 
 
+def unescape_special_characters(to_unescape: Union[Rule, Dict[str, str]]) -> Rule:
+    """Undo escape_special_characters on a copy of a rule."""
+    if isinstance(to_unescape, dict):
+        result = Rule(**to_unescape)
+    else:
+        result = to_unescape.model_copy()
+    for key in ["rule_input", "context_before", "context_after"]:
+        value = getattr(result, key)
+        if value:
+            setattr(result, key, re.sub(r"\\(.)", r"\1", value, flags=re.DOTALL))
+    return result
+
+
 def load_abbreviations_from_file(path: Union[str, Path]) -> defaultdict:
     """Helper method to load abbreviations from file."""
     path = str(path)

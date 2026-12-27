@@ -7,10 +7,12 @@ import os
 import re
 import sys
 from typing import Dict, Union
+from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
-from pytest import fixture, main
+from pytest import fixture, main, mark
 
+import g2p.app as g2p_app
 from g2p.app import APP
 from g2p.log import LOGGER
 from g2p.mappings.langs import LANGS_NETWORK
@@ -169,6 +171,67 @@ class TestResourceIntegration:
         assert res_json_no_tok["debugger"][0][0][0]["input"] == "ceci, celà"
 
         assert res_json_tok["debugger"] != res_json_no_tok["debugger"]
+
+
+@mark.asyncio
+async def test_studio_escape_special_not_double_applied():
+    """Regression test for issue #441: studio change_table -> convert must not double-escape."""
+    emitted = []
+
+    async def capture_emit(event, data, sid, namespace=None):
+        emitted.append((event, data, namespace))
+
+    with patch.object(g2p_app.SIO, "emit", new=AsyncMock(side_effect=capture_emit)):
+        await g2p_app.change_table(
+            "test-sid", {"in_lang": "crk", "out_lang": "crk-no-symbols"}
+        )
+        event, table_data, namespace = emitted[-1]
+        assert event == "table response"
+        assert namespace == "/table"
+        assert table_data[0]["mappings"] == [{"in": "&", "out": "e\u0302kwa"}]
+        assert table_data[0]["kwargs"]["escape_special"] is True
+
+        # Mimic g2p/static/custom.js getKwargs() + convert()
+        studio_kwargs = {
+            k: table_data[0]["kwargs"][k]
+            for k in (
+                "rule_ordering",
+                "case_sensitive",
+                "preserve_case",
+                "escape_special",
+                "reverse",
+                "out_delimiter",
+                "norm_form",
+                "prevent_feeding",
+                "type",
+                "in_lang",
+                "out_lang",
+            )
+        }
+        studio_kwargs["include"] = True
+
+        await g2p_app.convert(
+            "test-sid",
+            {
+                "data": {
+                    "index": False,
+                    "input_string": "&",
+                    "mappings": [
+                        {
+                            "rules": table_data[0]["mappings"],
+                            "abbreviations": [
+                                row for row in table_data[0]["abbs"] if row[0]
+                            ],
+                            "kwargs": studio_kwargs,
+                        }
+                    ],
+                }
+            },
+        )
+        event, conv_data, namespace = emitted[-1]
+        assert event == "conversion response"
+        assert namespace == "/convert"
+        assert conv_data["output_string"] == "e\u0302kwa"
 
 
 if __name__ == "__main__":

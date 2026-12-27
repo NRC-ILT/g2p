@@ -39,6 +39,7 @@ from g2p.mappings.utils import (
     load_from_file,
     normalize,
     strip_index_notation,
+    unescape_special_characters,
 )
 
 GEN_DIR = os.path.join(os.path.dirname(LANGS_FILE), "generated")
@@ -167,6 +168,11 @@ class Mapping(_MappingModelDefinition):
         Args:
             skip_empty_contexts: when set, filter out empty context_before/after
         """
+        if self.processed and self.escape_special:
+            return [
+                unescape_special_characters(rule).export_to_dict()
+                for rule in self.rules
+            ]
         return [rule.export_to_dict() for rule in self.rules]
 
     def process_model_specs(self) -> List[Rule]:
@@ -347,8 +353,8 @@ class Mapping(_MappingModelDefinition):
             writer = csv.DictWriter(
                 out_stream, fieldnames=fieldnames, extrasaction="ignore"
             )
-            for io in self.rules:
-                writer.writerow(io.export_to_dict())
+            for io in self.plain_mapping():
+                writer.writerow(io)
         else:
             raise exceptions.IncorrectFileType(f"File type {file_type} is invalid.")
 
