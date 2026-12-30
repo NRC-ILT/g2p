@@ -261,6 +261,19 @@ class TestUtils:
             [(0, 0), (1, 1), (2, 3), (3, 2), (4, 4)],
         )
 
+    def test_reordered_spacing_combining_mark(self):
+        # The Hangul tone mark (class 224, category Mc) precedes the acute
+        # accent (class 230) in canonical order.
+        text = "가\u0301\u302e"
+        assert utils.normalize_with_indices(text, "NFD") == (
+            "\u1100\u1161\u302e\u0301",
+            [(0, 0), (0, 1), (1, 3), (2, 2)],
+        )
+        assert utils.normalize_with_indices(text, "NFC") == (
+            "가\u302e\u0301",
+            [(0, 0), (1, 2), (2, 1)],
+        )
+
     def test_compose_indices(self):
         assert utils.compose_indices(
             [(0, 1), (1, 4)], [(0, 0), (1, 2), (1, 3), (4, 2)]

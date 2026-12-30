@@ -314,10 +314,9 @@ def normalize_to_NFD_with_indices(
     decomp_to_use = list(enumerate(decomposed))
     indices = []
     # To figure out indices from input characters, decompose them one at a time and
-    # look for each character in the jointly decomposed output, allowing for
-    # the potential reordering of
-    #  "Mn==Nonspacing_Mark==a nonspacing combining mark (zero advance width)"
-    # characters as idenfied by unicodedata.category().
+    # look for each character in the jointly decomposed output. Characters
+    # with a nonzero canonical combining class can be reordered, including
+    # some spacing marks (Mc).
     # This handles this situation (I==input, L==letter, D==diacritic):
     #  - input is I1+I2 where I1 is equiv to L+D1 and I2 is D2
     #  - NFD(I1+I2) == L+D2+D1 because the canonical ordering wants D2 before D1
@@ -335,8 +334,8 @@ def normalize_to_NFD_with_indices(
                     decomp_to_use.pop(j)
                     found = True
                     break
-                elif ud.category(output_char) != "Mn":
-                    # No match, but got to a char that is not zero-width combining, so don't scan further
+                elif ud.combining(output_char) == 0:
+                    # Canonical reordering cannot cross a starter.
                     break
             if not found and decomp_to_use:  # pragma: no cover
                 # c itself not found, fall back to the next unused character.
