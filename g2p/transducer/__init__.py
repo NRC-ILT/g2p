@@ -657,57 +657,49 @@ class Transducer(BaseTransducer):
             For this, the Mapping could be given the following: [{'in': 'k{1}\u0313{2}', 'out': "'{2}k{1}"}]
             Indices are found with r'(?<={)\d+(?=})' and characters are found with r'[^0-9\{\}]+(?={\d+})'
         """
-        output_start = start_end[0] - diff_from_output[start_end[0]]
+        # Matches are visited right to left. Replace this span once: positions
+        # in the final output need not exist yet while expanding an early group.
+        start, end = match.span()
         inputs, outputs = self.get_match_groups(
-            tg, start_end, io, diff_from_input, out_string, output_start
+            tg, start_end, io, diff_from_input, out_string, start
         )
-        out_string = strip_index_notation(out_string)
-        # keep track of deletions that haven't yet been processed by diff_from_x
-        deleted = 0
-        for match_index, input_matches in inputs.items():
-            try:
-                output_matches = outputs[match_index]
-            except KeyError:
-                output_matches = []
-            process, longest, shortest = self.get_longest_and_shortest(
-                input_matches, output_matches
-            )
-            for i, char in enumerate(longest):
-                # deleted segments don't have indices
-                if process != "delete" or i <= len(shortest) - 1:
-                    output_index = (
-                        output_matches[i]["index"]
-                        + diff_from_output[output_matches[i]["index"]]
-                    )
-                # do basic transduction
-                if i <= len(shortest) - 1:
-                    if output_index >= len(match.group()) + output_start:
-                        output_index = len(match.group()) + output_start - 1
-                    self.change_character(tg, output_matches[i]["string"], output_index)
-                    # this is needed for metathesis,
-                    # but metathesis is only expressable by using explicit indices,
-                    # so we fix these indices outside of the change_character method
-                    tg.edges = [x for x in tg.edges if x[1] != output_index]
-                    tg.edges.append([input_matches[i]["index"], output_index])
-                elif process == "insert":
-                    self.insert_character(tg, char["string"], output_index)
-                    # then add insertion edge
-                    tg.edges.append([input_matches[-1]["index"], output_index])
-                elif process == "delete":
-                    if output_matches:
-                        index_to_delete = output_matches[-1]["index"] + i - deleted
-                    # if there is no output_matches
-                    else:
-                        index_to_delete = (
-                            input_matches[i]["index"]
-                            + diff_from_output[input_matches[i]["index"]]
-                            - deleted
-                        )
-                    self.delete_character(tg, index_to_delete, i)
-                    deleted += 1
-                    if output_matches:
-                        tg.edges = [x for x in tg.edges if x[1] != index_to_delete]
-                        tg.edges.append([input_matches[i]["index"], None])
+        replacement = strip_index_notation(out_string)
+        tg.output_string = (
+            tg.output_string[:start] + replacement + tg.output_string[end:]
+        )
+        shift = len(replacement) - (end - start)
+        edges = []
+        # A previous rule may have expanded one input to several characters.
+        # Keep the incoming edges for this span in the groups' coordinates.
+        first_input = next(iter(inputs.values()))[0]["index"]
+        incoming = []
+        for source, target in tg.edges:
+            if target is None or target < start:
+                edges.append((source, target))
+            elif target >= end:
+                edges.append((source, target + shift))
+            else:
+                incoming.append((source, first_input + target - start))
+
+        owners = {}
+        outgoing = []
+        for group, sources in inputs.items():
+            targets = outputs.get(group, [])
+            for i, target in enumerate(targets):
+                source = sources[min(i, len(sources) - 1)]
+                owners[target["index"]] = source["index"]
+        # An unindexed suffix (such as out_delimiter) follows the preceding
+        # character, just as in the default insertion path.
+        owner = next(iter(owners.values()), None)
+        for position in range(start, start + len(replacement)):
+            owner = owners.get(position, owner)
+            if owner is not None:
+                outgoing.append((owner, position))
+        edges.extend(compose_indices(incoming, outgoing))
+        # Deleting part of an earlier expansion need not delete its source.
+        retained = {source for source, _ in edges}
+        edges.extend((source, None) for source, _ in incoming if source not in retained)
+        tg.edges = edges
 
     def get_input_from_output(self, tg, output_node):
         return max(x[0] for x in tg.edges if x[1] == output_node)
