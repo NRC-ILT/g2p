@@ -7,7 +7,7 @@ Unittests for index preservation
 import sys
 from unicodedata import normalize
 
-from pytest import main
+from pytest import main, mark
 
 from g2p.log import LOGGER
 from g2p.mappings import Mapping
@@ -357,6 +357,46 @@ class TestIndices:
         assert transducer_3.substring_alignments() == [("ab", "X"), ("c", "Y")]
         assert transducer_4.edges == [(0, 0), (0, 1), (1, 2), (2, 2)]
         assert transducer_4.substring_alignments() == [("a", "xy"), ("bc", "z")]
+
+    @mark.parametrize("prevent_feeding", [False, True])
+    @mark.parametrize(
+        "replacement, expected, edges",
+        [
+            ("f{1}gg{2}h{3}", "fggh", [(0, 0), (1, 1), (1, 2), (2, 3)]),
+            ("h{3}gg{2}f{1}", "hggf", [(0, 3), (1, 1), (1, 2), (2, 0)]),
+        ],
+    )
+    def test_explicit_expansion(self, prevent_feeding, replacement, expected, edges):
+        mapping = Mapping(
+            rules=[{"in": "c{1}d{2}e{3}", "out": replacement}],
+            prevent_feeding=prevent_feeding,
+        )
+        graph = Transducer(mapping)("cdecde!")
+        assert graph.output_string == expected * 2 + "!"
+        assert graph.edges == edges + [(i + 3, j + 4) for i, j in edges] + [(6, 8)]
+
+    @mark.parametrize(
+        "replacement, expected",
+        [("f{1}gg{2}h{3}", "fggh"), ("f{1}gg{2}", "fgg")],
+    )
+    def test_expansion_after_another_rule(self, replacement, expected):
+        mapping = Mapping(
+            rules=[
+                {"in": "x", "out": "cde"},
+                {"in": "c{1}d{2}e{3}", "out": replacement},
+            ]
+        )
+        graph = Transducer(mapping)("x")
+        assert graph.output_string == expected
+        assert graph.edges == [(0, i) for i in range(len(expected))]
+
+    def test_expansion_with_delimiter(self):
+        mapping = Mapping(
+            rules=[{"in": "a{1}b{2}", "out": "xxx{1}yyy{2}"}], out_delimiter=" "
+        )
+        graph = Transducer(mapping)("ab")
+        assert graph.output_string == "xxxyyy "
+        assert graph.edges == [(0, 0), (0, 1), (0, 2), (1, 3), (1, 4), (1, 5), (1, 6)]
 
     def test_explicit_equal(self):
         """Test synonymous syntax for explicit indices"""
